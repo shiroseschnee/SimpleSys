@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>Chess Swiss Tournament</title>
+<style>
+body {
+  font-family: 'Segoe UI', sans-serif;
+  background: linear-gradient(135deg, #eef2f7, #dfe9f3);
+  max-width: 1050px;
+  margin: auto;
+  padding: 20px;
+}
+h1 { text-align: center; margin-bottom: 25px; }
+h2 { margin-top: 0; }
+
+.card {
+  background: white;
+  padding: 20px;
+  border-radius: 14px;
+  box-shadow: 0 10px 25px rgba(0,0,0,0.08);
+  margin-bottom: 20px;
+}
+
+button {
+  padding: 8px 16px;
+  border: none;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+  margin: 5px 3px;
+  transition: all 0.2s ease;
+}
+button.primary       { background: #2c3e50; color: white; }
+button.primary:hover { background: #1f2d3a; transform: translateY(-2px); }
+button.success       { background: #27ae60; color: white; }
+button.success:hover { background: #1e8449; transform: translateY(-2px); }
+button.warning       { background: #e67e22; color: white; }
+button.warning:hover { background: #ca6f1e; transform: translateY(-2px); }
+button.danger        { background: #c0392b; color: white; }
+button.danger:hover  { background: #a93226; transform: translateY(-2px); }
+button.muted         { background: #7f8c8d; color: white; }
+button.muted:hover   { background: #636e72; transform: translateY(-2px); }
+button.selected      { outline: 3px solid #f39c12; transform: scale(1.05); }
+button:disabled      { background: #bbb !important; cursor: not-allowed; transform: none !important; }
+
+input, select {
+  padding: 8px;
+  border-radius: 8px;
+  border: 1px solid #ccc;
+  margin-right: 6px;
+  font-size: 14px;
+}
+
+/* ── Player list rows ── */
+.player-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 4px;
+  border-bottom: 1px solid #f0f0f0;
+}
+.player-row:last-child { border-bottom: none; }
+.player-row.withdrawn { opacity: 0.45; }
+.player-row .pname { flex: 1; font-weight: 600; }
+.player-row .pscore { color: #555; font-size: 13px; margin-right: 4px; }
+.pill {
+  font-size: 11px; font-weight: 700; padding: 2px 8px;
+  border-radius: 20px; white-space: nowrap;
+}
+.pill-bye      { background: #fdebd0; color: #e67e22; }
+.pill-out      { background: #f9ebea; color: #c0392b; }
+
+/* ── Match rows ── */
+.match {
+  margin: 10px 0;
+  padding: 14px 18px;
+  background: #f4f7fa;
+  border-radius: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.player { font-weight: 600; font-size: 15px; min-width: 130px; }
+.score-badge {
+  background: #2c3e50; color: white;
+  padding: 3px 8px; border-radius: 6px;
+  font-size: 13px; margin-left: 6px;
+}
+.result-controls { display: flex; gap: 4px; align-items: center; }
+
+/* ── Bye rows ── */
+.bye-row {
+  margin: 10px 0; padding: 12px 18px;
+  background: #fef9ec;
+  border: 2px dashed #f0c040;
+  border-radius: 10px;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+}
+.withdrawn-row {
+  margin: 10px 0; padding: 12px 18px;
+  background: #fdf2f2;
+  border: 2px dashed #e5a0a0;
+  border-radius: 10px;
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  opacity: 0.7;
+}
+
+.badge { padding: 3px 10px; border-radius: 6px; font-size: 13px; font-weight: 700; color: white; }
+.badge-auto     { background: #8e44ad; }
+.badge-reg      { background: #e67e22; }
+.badge-withdraw { background: #c0392b; }
+.badge-next     { background: #2980b9; }
+
+.tag { border-radius: 6px; padding: 2px 8px; font-size: 12px; font-weight: 700; color: white; }
+.tag-half { background: #8e44ad; }
+.tag-full { background: #27ae60; }
+
+/* ── Sub-panels ── */
+.sub-panel {
+  margin-top: 14px; padding: 14px;
+  background: #fafafa;
+  border-radius: 10px; border: 1px solid #e0e0e0;
+}
+.sub-panel h3 { margin: 0 0 10px; font-size: 15px; color: #555; }
+
+.pending-note {
+  font-size: 13px; color: #888; font-style: italic; margin: 8px 0 4px;
+}
+.divider { border: none; border-top: 1px solid #eee; margin: 16px 0 12px; }
+
+/* ── Standings ── */
+table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+th, td { padding: 10px 12px; border-bottom: 1px solid #eee; text-align: center; }
+th { background: #2c3e50; color: white; }
+.row-withdrawn td { color: #aaa; font-style: italic; }
+</style>
+</head>
+<body>
+
+<h1>♟ Chess Swiss Tournament</h1>
+
+<!-- ── Setup card ── -->
+<div class="card" id="setupCard">
+  <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px">
+    <input type="text" id="playerName" placeholder="Enter player name">
+    <button class="primary" onclick="addPlayer()">Add Player</button>
+    <button class="success" onclick="startTournament()" id="startBtn">Start Tournament</button>
+    <button class="danger"  onclick="resetTournament()">Reset</button>
+  </div>
+  <div id="playerList"></div>
+</div>
+
+<!-- ── Round card ── -->
+<div class="card" id="roundSection" style="display:none"></div>
+
+<!-- ── Standings card ── -->
+<div class="card" id="standings" style="display:none"></div>
+
+<script>
+// ════════════════════════════════════════════════════════════
+//  STATE
+// ════════════════════════════════════════════════════════════
+let players       = JSON.parse(localStorage.getItem("players"))       || [];
+// Each player: { name, score, opponents[], results{}, cumulative, byeCount, withdrawn }
+
+let round         = JSON.parse(localStorage.getItem("round"))         || 0;
+let matches       = JSON.parse(localStorage.getItem("matches"))       || [];
+// Each match: { p1, p2, result }  result = null | 1 | 0.5 | 0  (1 = p1 wins)
+
+let pendingByes   = JSON.parse(localStorage.getItem("pendingByes"))   || [];
+// Byes for the CURRENT round (committed at finishRound): { name, type:'auto'|'registered' }
+
+let nextRoundByes = JSON.parse(localStorage.getItem("nextRoundByes")) || [];
+// Byes queued for the NEXT round: { name, type:'registered' }
+
+let byeHistory    = JSON.parse(localStorage.getItem("byeHistory"))    || [];
+let resultsLocked = JSON.parse(localStorage.getItem("resultsLocked")) || false;
+
+// ════════════════════════════════════════════════════════════
+//  PERSISTENCE
+// ════════════════════════════════════════════════════════════
+function save() {
+  localStorage.setItem("players",       JSON.stringify(players));
+  localStorage.setItem("round",         JSON.stringify(round));
+  localStorage.setItem("matches",       JSON.stringify(matches));
+  localStorage.setItem("pendingByes",   JSON.stringify(pendingByes));
+  localStorage.setItem("nextRoundByes", JSON.stringify(nextRoundByes));
+  localStorage.setItem("byeHistory",    JSON.stringify(byeHistory));
+  localStorage.setItem("resultsLocked", JSON.stringify(resultsLocked));
+}
+
+function resetTournament() {
+  if (confirm("Reset entire tournament? This cannot be undone.")) {
+    localStorage.clear();
+    location.reload();
+  }
+}
+
+// ════════════════════════════════════════════════════════════
+//  HELPERS
+// ════════════════════════════════════════════════════════════
+function getPlayer(name) { return players.find(p => p.name === name); }
+
+// Active = not withdrawn
+function activePlayers() { return players.filter(p => !p.withdrawn); }
+
+// ════════════════════════════════════════════════════════════
+//  SETUP — ADD / BYE / WITHDRAW before round 1
+// ════════════════════════════════════════════════════════════
+function addPlayer() {
+  if (round > 0) return alert("Cannot add players after the tournament has started.");
+  const name = document.getElementById("playerName").value.trim();
+  if (!name) return;
+  if (players.find(p => p.name === name)) return alert("A player with that name already exists.");
+
+  players.push({
+    name,
+    score:      0,
+    opponents:  [],
+    results:    {},
+    cumulative: 0,
+    byeCount:   0,
+    withdrawn:  false
+  });
+
+  document.getElementById("playerName").value = "";
+  save();
+  renderSetup();
+}
+
+function togglePreRoundBye(name) {
+  // Only allowed before tournament starts
+  const already = nextRoundByes.findIndex(b => b.name === name);
+  if (already !== -1) {
+    nextRoundByes.splice(already, 1);
+  } else {
+    nextRoundByes.push({ name, type: "registered" });
+  }
+  save();
+  renderSetup();
+}
+
+function withdrawPlayer(name) {
+  const p = getPlayer(name);
+  if (!p) return;
+  if (p.withdrawn) {
+    // Reinstate
+    p.withdrawn = false;
+    // Also remove from any nextRoundByes (they'll play)
+    nextRoundByes = nextRoundByes.filter(b => b.name !== name);
+  } else {
+    // Withdraw
+    p.withdrawn = true;
+    // Remove any queued bye for them
+    nextRoundByes = nextRoundByes.filter(b => b.name !== name);
+    // If mid-round and they're in a match, forfeit it (opponent gets win)
+    if (round > 0 && !resultsLocked) {
+      const idx = matches.findIndex(m => m.p1 === name || m.p2 === name);
+      if (idx !== -1) {
+        const m = matches[idx];
+        // Award win to opponent (result = 0 means p2 wins, result = 1 means p1 wins)
+        m.result = m.p1 === name ? 0 : 1;
+        m.withdrawn = name; // flag so UI shows forfeit
+      }
+    }
+  }
+  save();
+  if (round === 0) renderSetup();
+  else { renderRound(); renderStandings(); }
+}
+
+function renderSetup() {
+  const list = document.getElementById("playerList");
+  list.innerHTML = "";
+
+  if (players.length === 0) return;
+
+  players.forEach(p => {
+    const hasBye = nextRoundByes.some(b => b.name === p.name);
+    const row = document.createElement("div");
+    row.className = "player-row" + (p.withdrawn ? " withdrawn" : "");
+
+    const nameSpan = document.createElement("span");
+    nameSpan.className = "pname";
+    nameSpan.textContent = p.name;
+
+    row.appendChild(nameSpan);
+
+    if (round > 0) {
+      const sc = document.createElement("span");
+      sc.className = "pscore";
+      sc.textContent = p.score.toFixed(1) + " pts";
+      row.appendChild(sc);
+    }
+
+    if (hasBye) {
+      const pill = document.createElement("span");
+      pill.className = "pill pill-bye";
+      pill.textContent = "BYE R" + (round + 1);
+      row.appendChild(pill);
+    }
+
+    if (p.withdrawn) {
+      const pill = document.createElement("span");
+      pill.className = "pill pill-out";
+      pill.textContent = "WITHDRAWN";
+      row.appendChild(pill);
+    }
+
+    // Pre-round bye toggle (before tournament starts)
+    if (round === 0 && !p.withdrawn) {
+      const byeBtn = document.createElement("button");
+      byeBtn.style.padding = "4px 10px";
+      byeBtn.style.fontSize = "12px";
+      byeBtn.className = hasBye ? "warning" : "muted";
+      byeBtn.textContent = hasBye ? "Remove Bye" : "Give Bye R1";
+      byeBtn.onclick = () => togglePreRoundBye(p.name);
+      row.appendChild(byeBtn);
+    }
+
+    // Withdraw / reinstate button
+    const wdBtn = document.createElement("button");
+    wdBtn.style.padding = "4px 10px";
+    wdBtn.style.fontSize = "12px";
+    wdBtn.className = p.withdrawn ? "success" : "danger";
+    wdBtn.textContent = p.withdrawn ? "Reinstate" : "Withdraw";
+    wdBtn.onclick = () => withdrawPlayer(p.name);
+    row.appendChild(wdBtn);
+
+    list.appendChild(row);
+  });
+}
+
+// ════════════════════════════════════════════════════════════
+//  TOURNAMENT START
+// ════════════════════════════════════════════════════════════
+function startTournament() {
+  if (activePlayers().length < 2) return alert("Need at least 2 active players.");
+  if (round === 0) {
+    document.getElementById("startBtn").style.display = "none";
+    nextRound();
+  }
+}
+
+// ════════════════════════════════════════════════════════════
+//  PAIRING  (the fixed version)
+// ════════════════════════════════════════════════════════════
+function nextRound() {
+  if (round > 0 && !resultsLocked)
+    return alert("Please finish the current round before starting the next one.");
+
+  resultsLocked = false;
+  round++;
+
+  // Carry over queued byes into pendingByes for this round
+  // These players will NOT be paired.
+  pendingByes = [...nextRoundByes];
+  nextRoundByes = [];
+
+  // Pool = active players not already getting a bye this round
+  const byedNames = pendingByes.map(b => b.name);
+  let pool = activePlayers().filter(p => !byedNames.includes(p.name));
+
+  // Sort by score descending for Swiss pairing
+  pool.sort((a, b) => b.score - a.score);
+
+  matches = [];
+  const paired = [];
+
+  for (let i = 0; i < pool.length; i++) {
+    if (paired.includes(pool[i].name)) continue;
+    let foundOpponent = false;
+    for (let j = i + 1; j < pool.length; j++) {
+      if (!paired.includes(pool[j].name) &&
+          !pool[i].opponents.includes(pool[j].name)) {
+        matches.push({ p1: pool[i].name, p2: pool[j].name, result: null });
+        paired.push(pool[i].name, pool[j].name);
+        foundOpponent = true;
+        break;
+      }
+    }
+    // If no valid opponent found (everyone already played them), pair with closest anyway
+    if (!foundOpponent) {
+      for (let j = i + 1; j < pool.length; j++) {
+        if (!paired.includes(pool[j].name)) {
+          matches.push({ p1: pool[i].name, p2: pool[j].name, result: null, repeat: true });
+          paired.push(pool[i].name, pool[j].name);
+          break;
+        }
+      }
+    }
+  }
+
+  // Auto-bye: one active player left unpaired after matching
+  const stillUnpaired = pool.find(p => !paired.includes(p.name));
+  if (stillUnpaired) {
+    // Prefer player with fewest byes; they're already the lowest-ranked unpaired
+    pendingByes.push({ name: stillUnpaired.name, type: "auto" });
+  }
+
+  save();
+  renderRound();
+}
+
+// ════════════════════════════════════════════════════════════
+//  RENDER ROUND
+// ════════════════════════════════════════════════════════════
+function renderRound() {
+  const div = document.getElementById("roundSection");
+  div.style.display = "";
+  div.innerHTML = `<h2>Round ${round}</h2>`;
+
+  // ── Matches ──
+  matches.forEach((m, i) => {
+    const p1  = getPlayer(m.p1);
+    const p2  = getPlayer(m.p2);
+    const dis = resultsLocked ? " disabled" : "";
+    const sel1 = m.result === 1   ? " selected" : "";
+    const selH = m.result === 0.5 ? " selected" : "";
+    const sel2 = m.result === 0   ? " selected" : "";
+
+    const row = document.createElement("div");
+    row.className = "match";
+
+    const repeatNote = m.repeat ? `<span style="font-size:11px;color:#e67e22;margin-left:4px">(repeat pairing)</span>` : "";
+    const forfeitNote = m.withdrawn
+      ? `<span style="font-size:11px;color:#c0392b;margin-left:4px">— ${m.withdrawn} withdrew (forfeit)</span>`
+      : "";
+
+    row.innerHTML = `
+      <div class="player">${p1.name} <span class="score-badge">${p1.score.toFixed(1)}</span>${p1.withdrawn ? ' <span style="color:#c0392b;font-size:12px">[W]</span>' : ""}</div>
+      <div>
+        <div class="result-controls">
+          <button class="success${sel1}"${dis} onclick="setResult(${i},1,this)">1 – 0</button>
+          <button class="primary${selH}"${dis} onclick="setResult(${i},0.5,this)">½ – ½</button>
+          <button class="success${sel2}"${dis} onclick="setResult(${i},0,this)">0 – 1</button>
+        </div>
+        ${repeatNote}${forfeitNote}
+      </div>
+      <div class="player" style="text-align:right">${p2.withdrawn ? '<span style="color:#c0392b;font-size:12px">[W]</span> ' : ""}${p2.name} <span class="score-badge">${p2.score.toFixed(1)}</span></div>
+    `;
+    div.appendChild(row);
+  });
+
+  // ── Current-round bye rows ──
+  pendingByes.forEach(b => {
+    const row = document.createElement("div");
+    row.className = "bye-row";
+    if (b.type === "auto") {
+      row.innerHTML = `<span class="badge badge-auto">AUTO BYE</span> <span class="tag tag-full">+1.0 pt</span> <strong>${b.name}</strong>`;
+    } else {
+      row.innerHTML = `<span class="badge badge-reg">REGISTERED BYE</span> <span class="tag tag-half">+0.5 pt</span> <strong>${b.name}</strong>`;
+    }
+    div.appendChild(row);
+  });
+
+  // ── Withdrawn players this round ──
+  activePlayers().filter(p => p.withdrawn).forEach(p => {
+    const row = document.createElement("div");
+    row.className = "withdrawn-row";
+    row.innerHTML = `<span class="badge badge-withdraw">WITHDRAWN</span> <strong>${p.name}</strong>`;
+    div.appendChild(row);
+  });
+
+  div.appendChild(document.createElement("hr")).className = "divider";
+
+  // ── Withdraw / reinstate panel (always visible during tournament) ──
+  if (!resultsLocked) {
+    const wdPanel = document.createElement("div");
+    wdPanel.className = "sub-panel";
+    wdPanel.innerHTML = `<h3>Withdraw a Player</h3>`;
+
+    const wdSel = document.createElement("select");
+    wdSel.id = "withdrawSelect";
+    const blank = document.createElement("option");
+    blank.value = ""; blank.textContent = "— select player —";
+    wdSel.appendChild(blank);
+
+    // Show all players (active and withdrawn) so you can reinstate too
+    players.forEach(p => {
+      const opt = document.createElement("option");
+      opt.value = p.name;
+      opt.textContent = p.name + (p.withdrawn ? " [withdrawn]" : "");
+      wdSel.appendChild(opt);
+    });
+
+    const wdBtn = document.createElement("button");
+    wdBtn.className = "danger";
+    wdBtn.textContent = "Withdraw / Reinstate";
+    wdBtn.onclick = () => {
+      const name = document.getElementById("withdrawSelect").value;
+      if (!name) return alert("Select a player.");
+      withdrawPlayer(name);
+    };
+
+    wdPanel.appendChild(wdSel);
+    wdPanel.appendChild(wdBtn);
+    div.appendChild(wdPanel);
+
+    const note = document.createElement("p");
+    note.className = "pending-note";
+    note.textContent = "⚠ Scores are not saved until you press Finish Round.";
+    div.appendChild(note);
+  }
+
+  // ── Post-finish: queue byes and withdraw for NEXT round ──
+  if (resultsLocked) {
+    // Next-round bye queue
+    const byePanel = document.createElement("div");
+    byePanel.className = "sub-panel";
+    byePanel.innerHTML = `<h3>Pre-register a Bye for Next Round <span class="tag tag-half">+0.5 pt</span></h3>`;
+
+    nextRoundByes.forEach(b => {
+      const row = document.createElement("div");
+      row.className = "bye-row";
+      row.style.marginBottom = "6px";
+      row.innerHTML = `<span class="badge badge-next">BYE NEXT RD</span> <span class="tag tag-half">+0.5 pt</span> <strong>${b.name}</strong>`;
+      const rmBtn = document.createElement("button");
+      rmBtn.className = "danger";
+      rmBtn.style.cssText = "margin-left:auto;padding:4px 10px;font-size:12px";
+      rmBtn.textContent = "Remove";
+      rmBtn.onclick = () => { nextRoundByes = nextRoundByes.filter(x => x.name !== b.name); save(); renderRound(); };
+      row.appendChild(rmBtn);
+      byePanel.appendChild(row);
+    });
+
+    const queuedNames = nextRoundByes.map(b => b.name);
+    const eligibleForBye = activePlayers().filter(p => !queuedNames.includes(p.name));
+
+    if (eligibleForBye.length > 0) {
+      const sel = document.createElement("select");
+      sel.id = "nextByeSelect";
+      const blank = document.createElement("option");
+      blank.value = ""; blank.textContent = "— select player —";
+      sel.appendChild(blank);
+      eligibleForBye.forEach(p => {
+        const opt = document.createElement("option");
+        opt.value = p.name;
+        opt.textContent = p.name + (p.byeCount > 0 ? ` (byes: ${p.byeCount})` : "");
+        sel.appendChild(opt);
+      });
+      const grantBtn = document.createElement("button");
+      grantBtn.className = "warning";
+      grantBtn.textContent = "Queue Bye";
+      grantBtn.onclick = () => {
+        const name = document.getElementById("nextByeSelect").value;
+        if (!name) return alert("Select a player.");
+        if (!nextRoundByes.find(b => b.name === name))
+          nextRoundByes.push({ name, type: "registered" });
+        save(); renderRound();
+      };
+      byePanel.appendChild(sel);
+      byePanel.appendChild(grantBtn);
+    }
+    div.appendChild(byePanel);
+
+    // Next-round withdraw panel
+    const wdPanel = document.createElement("div");
+    wdPanel.className = "sub-panel";
+    wdPanel.innerHTML = `<h3>Withdraw / Reinstate a Player</h3>`;
+    const wdSel = document.createElement("select");
+    wdSel.id = "withdrawSelectLocked";
+    const blank2 = document.createElement("option");
+    blank2.value = ""; blank2.textContent = "— select player —";
+    wdSel.appendChild(blank2);
+    players.forEach(p => {
+      const opt = document.createElement("option");
+      opt.value = p.name;
+      opt.textContent = p.name + (p.withdrawn ? " [withdrawn]" : "");
+      wdSel.appendChild(opt);
+    });
+    const wdBtn2 = document.createElement("button");
+    wdBtn2.className = "danger";
+    wdBtn2.textContent = "Withdraw / Reinstate";
+    wdBtn2.onclick = () => {
+      const name = document.getElementById("withdrawSelectLocked").value;
+      if (!name) return alert("Select a player.");
+      withdrawPlayer(name);
+    };
+    wdPanel.appendChild(wdSel);
+    wdPanel.appendChild(wdBtn2);
+    div.appendChild(wdPanel);
+  }
+
+  div.appendChild(document.createElement("hr")).className = "divider";
+
+  // ── Action buttons ──
+  const finishBtn = document.createElement("button");
+  finishBtn.textContent = "✔ Finish Round";
+  finishBtn.className = "success";
+  finishBtn.disabled = resultsLocked;
+  finishBtn.onclick = finishRound;
+  div.appendChild(finishBtn);
+
+  const nextBtn = document.createElement("button");
+  nextBtn.textContent = "Next Round ▶";
+  nextBtn.className = "primary";
+  nextBtn.disabled = !resultsLocked;
+  nextBtn.onclick = nextRound;
+  div.appendChild(nextBtn);
+
+  renderSetup();
+  renderStandings();
+}
+
+// ════════════════════════════════════════════════════════════
+//  PROVISIONAL RESULT SELECTION
+// ════════════════════════════════════════════════════════════
+function setResult(index, result, button) {
+  if (resultsLocked) return;
+  const match = matches[index];
+
+  if (match.result === result) {
+    match.result = null;
+    button.classList.remove("selected");
+    save();
+    return;
+  }
+
+  match.result = result;
+  const buttons = button.parentElement.querySelectorAll("button");
+  buttons.forEach(b => b.classList.remove("selected"));
+  button.classList.add("selected");
+  save();
+}
+
+// ════════════════════════════════════════════════════════════
+//  FINISH ROUND — commit all scores
+// ════════════════════════════════════════════════════════════
+function finishRound() {
+  // Check all non-withdrawn matches have results
+  const missing = matches.filter(m => m.result === null);
+  if (missing.length > 0)
+    return alert(`${missing.length} match(es) still need a result before finishing.`);
+
+  // Commit match scores
+  matches.forEach(m => {
+    const p1 = getPlayer(m.p1);
+    const p2 = getPlayer(m.p2);
+
+    // Record result
+    if (m.result === 1) {
+      p1.score += 1;
+      p1.results[p2.name] = 1;
+      p2.results[p1.name] = 0;
+    } else if (m.result === 0) {
+      p2.score += 1;
+      p1.results[p2.name] = 0;
+      p2.results[p1.name] = 1;
+    } else {
+      p1.score += 0.5;
+      p2.score += 0.5;
+      p1.results[p2.name] = 0.5;
+      p2.results[p1.name] = 0.5;
+    }
+
+    // Record opponent history (avoid duplicates from reinstate edge cases)
+    if (!p1.opponents.includes(p2.name)) p1.opponents.push(p2.name);
+    if (!p2.opponents.includes(p1.name)) p2.opponents.push(p1.name);
+
+    // Cumulative = running total of score-after-each-round (add CURRENT score)
+    p1.cumulative += p1.score;
+    p2.cumulative += p2.score;
+  });
+
+  // Commit bye points
+  pendingByes.forEach(b => {
+    const p   = getPlayer(b.name);
+    if (!p) return;
+    const pts = b.type === "auto" ? 1.0 : 0.5;
+    p.score      += pts;
+    p.cumulative += p.score; // add the new total (consistent with match cumulative)
+    p.byeCount   += 1;
+    byeHistory.push({ name: b.name, type: b.type, round, pts });
+  });
+
+  calculateTieBreakers();
+  resultsLocked = true;
+  save();
+  renderRound();
+  renderStandings();
+}
+
+// ════════════════════════════════════════════════════════════
+//  TIE-BREAKERS
+// ════════════════════════════════════════════════════════════
+function calculateTieBreakers() {
+  players.forEach(p => {
+    // Buchholz: sum of opponents' scores (only count actual game opponents)
+    p.buchholz  = p.opponents.reduce((s, n) => {
+      const opp = getPlayer(n);
+      return s + (opp ? opp.score : 0);
+    }, 0);
+    // Sonneborn-Berger: your result vs each opponent × that opponent's score
+    p.sonneborn = p.opponents.reduce((s, n) => {
+      const opp = getPlayer(n);
+      return s + ((p.results[n] || 0) * (opp ? opp.score : 0));
+    }, 0);
+  });
+
+  players.sort((a, b) =>
+    b.score      - a.score      ||
+    b.buchholz   - a.buchholz   ||
+    b.sonneborn  - a.sonneborn  ||
+    b.cumulative - a.cumulative
+  );
+}
+
+// ════════════════════════════════════════════════════════════
+//  STANDINGS
+// ════════════════════════════════════════════════════════════
+function renderStandings() {
+  const div = document.getElementById("standings");
+  div.style.display = "";
+
+  const title = round === 0
+    ? "Player List"
+    : resultsLocked
+      ? `Standings — After Round ${round}`
+      : `Standings — Round ${round} In Progress`;
+
+  const sorted = [...players].sort((a, b) =>
+    // Withdrawn players always go to the bottom
+    (a.withdrawn ? 1 : 0) - (b.withdrawn ? 1 : 0) ||
+    b.score      - a.score      ||
+    (b.buchholz  || 0) - (a.buchholz  || 0) ||
+    (b.sonneborn || 0) - (a.sonneborn || 0) ||
+    b.cumulative - a.cumulative
+  );
+
+  let html = `
+    <h2>${title}</h2>
+    <table>
+      <tr>
+        <th>#</th>
+        <th style="text-align:left">Name</th>
+        <th>Score</th>
+        <th>Buchholz</th>
+        <th>Sonn.-Berg.</th>
+        <th>Cumulative</th>
+        <th>Byes</th>
+        <th>Status</th>
+      </tr>`;
+
+  let rank = 1;
+  sorted.forEach(p => {
+    const isWd   = p.withdrawn;
+    const gold   = (!isWd && rank === 1 && resultsLocked) ? ' style="background:#fffbe6"' : '';
+    const status = isWd ? "Withdrawn" : "Active";
+    html += `
+      <tr class="${isWd ? "row-withdrawn" : ""}"${gold}>
+        <td>${isWd ? "—" : rank}</td>
+        <td style="text-align:left">${p.name}</td>
+        <td><strong>${p.score.toFixed(1)}</strong></td>
+        <td>${(p.buchholz  || 0).toFixed(1)}</td>
+        <td>${(p.sonneborn || 0).toFixed(1)}</td>
+        <td>${p.cumulative.toFixed(1)}</td>
+        <td>${p.byeCount || 0}</td>
+        <td style="font-size:12px">${status}</td>
+      </tr>`;
+    if (!isWd) rank++;
+  });
+
+  html += `</table>
+    <p style="font-size:12px;color:#aaa;margin-top:10px">
+      Tiebreakers: Buchholz → Sonneborn-Berger → Cumulative &nbsp;|&nbsp;
+      Auto bye = +1.0 pt &nbsp;|&nbsp; Registered bye = +0.5 pt
+    </p>`;
+
+  div.innerHTML = html;
+}
+
+// ════════════════════════════════════════════════════════════
+//  BOOT
+// ════════════════════════════════════════════════════════════
+renderSetup();
+if (round > 0) {
+  document.getElementById("startBtn").style.display = "none";
+  renderRound();
+} else {
+  renderStandings();
+}
+</script>
+</body>
+</html>
